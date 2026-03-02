@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <title>AI Agent</title>
+</head>
+<body>
+
+<style>
+    textarea {
+        width: 500px;
+        height: 200px;
+    }
+</style>
+
+<h2>AI Agent</h2>
+
+<textarea id="input" placeholder="Write message"></textarea><br />
+<button id="send">Send</button>
+
+<pre id="output"></pre>
+
+<script>
+  const input = document.getElementById('input');
+  const output = document.getElementById('output');
+  const button = document.getElementById('send');
+
+  const chatId = crypto.randomUUID();
+
+  button.onclick = async () => {
+    output.textContent = '';
+
+    const response = await fetch('http://127.0.0.1:3000/message', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        chatId,
+        message: input.value
+      })
+    });
+
+    if (!response.ok) {
+      const err = await response.text();
+      output.textContent = err;
+      return;
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      output.textContent += decoder.decode(value);
+    }
+  };
+</script>
+
+</body>
+</html>

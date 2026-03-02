@@ -1,0 +1,23 @@
+{
+  "name": "mcp-twelvelabs-example",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "node --env-file=.env --watch src/http-server.js"
+  },
+  "engines": {
+    "node": ">=20.6.0"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@fastify/static": "^9.0.0",
+    "@modelcontextprotocol/sdk": "^1.27.1",
+    "fastify": "^5.7.4",
+    "openai": "^6.25.0"
+  }
+}
