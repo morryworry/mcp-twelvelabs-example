@@ -76,18 +76,23 @@ async function executeToolCall(toolName, args) {
       const tool = toolsList.tools.find(t => t.name === toolName);
 
       if (tool) {
-        console.log(`Executing tool ${toolName} on server ${serverName}`, args);
+        console.log(`[MCP/agent] ${serverName}.${toolName}(`, JSON.stringify(args), ') [timeout=300s]');
 
-        const result = await client.callTool({
-          name: toolName,
-          arguments: args
-        });
+        const result = await client.callTool(
+          { name: toolName, arguments: args },
+          undefined,
+          { timeout: 300000 }
+        );
 
-        console.log(`Tool ${toolName} result:`, result);
+        const raw = Array.isArray(result?.content)
+          ? result.content.map(c => (c?.text ?? c) ?? '').join(' ')
+          : String(result?.content ?? result);
+        const contentPreview = raw.length > 150 ? raw.slice(0, 150) + '...' : raw;
+        console.log(`[MCP/agent] ${serverName}.${toolName} result:`, contentPreview);
         return result;
       }
     } catch (error) {
-      console.error(`Error calling tool ${toolName} on ${serverName}:`, error.message);
+      console.error(`[MCP/agent] ${serverName}.${toolName} error:`, error.message);
       throw error;
     }
   }

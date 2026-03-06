@@ -26,6 +26,10 @@ fastify.post('/message', async (request, reply) => {
   const { message, chatId } = request.body;
   const history = getChat(chatId);
 
+  console.log('[REQUEST] POST /message');
+  console.log('[REQUEST] chatId:', chatId);
+  console.log('[REQUEST] user message:', message);
+
   reply.raw.setHeader('Access-Control-Allow-Origin', '*');
   reply.raw.setHeader('Content-Type', 'text/plain; charset=utf-8');
   reply.raw.setHeader('Transfer-Encoding', 'chunked');
@@ -46,7 +50,6 @@ fastify.post('/message', async (request, reply) => {
 
   while (shouldContinue && iterationCount < MAX_ITERATIONS) {
     iterationCount++;
-    console.log(`\n=== Iteration ${iterationCount} ===`);
 
     /* =========================
        Stream response
@@ -98,9 +101,16 @@ fastify.post('/message', async (request, reply) => {
       .replace(/<｜DSML｜.*$/s, '') // На случай незакрытого тега
       .trim();
 
-    console.log('Raw chunk text:', chunkText);
-    console.log('Clean text:', cleanText);
-    console.log('Tool calls:', toolCalls);
+    console.log('[LLM] finish_reason:', finishReason);
+    if (cleanText) console.log('[LLM] assistant text:', cleanText.slice(0, 200) + (cleanText.length > 200 ? '...' : ''));
+    if (toolCalls.length) {
+      console.log('[LLM] tool_calls from model:', toolCalls.length);
+      toolCalls.forEach((tc, i) => {
+        if (tc && tc.function?.name) {
+          console.log(`  [LLM]   #${i + 1} tool="${tc.function.name}" args=${typeof tc.function.arguments === 'string' ? tc.function.arguments.slice(0, 120) + (tc.function.arguments.length > 120 ? '...' : '') : tc.function.arguments}`);
+        }
+      });
+    }
 
     const validToolCalls = toolCalls.filter(tc => tc && tc.id && tc.function.name);
 
@@ -108,7 +118,7 @@ fastify.post('/message', async (request, reply) => {
        Execute tools
     ========================= */
     if (validToolCalls.length > 0) {
-      console.log(`\nFound ${validToolCalls.length} tool calls`);
+      console.log(`[MCP] Executing ${validToolCalls.length} tool call(s)...`);
 
       messages.push({
         role: 'assistant',
@@ -117,18 +127,20 @@ fastify.post('/message', async (request, reply) => {
       });
 
       for (const call of validToolCalls) {
-        try {
-          console.log(`\n→ Executing: ${call.function.name}`);
-          console.log(`  Arguments:`, call.function.arguments);
+        const args = call.function.arguments;
+        const argsPreview = typeof args === 'string' ? args.slice(0, 200) + (args.length > 200 ? '...' : '') : JSON.stringify(args);
+        console.log(`[MCP] Calling tool: "${call.function.name}"`);
+        console.log(`[MCP]    arguments: ${argsPreview}`);
 
+        try {
           const result = await runTool({
             name: call.function.name,
             arguments: JSON.parse(call.function.arguments)
           });
 
-          console.log(`  ✓ Result received`);
-
           const resultContent = typeof result === 'string' ? result : JSON.stringify(result);
+          const resultPreview = resultContent.length > 300 ? resultContent.slice(0, 300) + '...' : resultContent;
+          console.log(`[MCP] Tool "${call.function.name}" returned (length ${resultContent.length}):`, resultPreview);
 
           messages.push({
             role: 'tool',
@@ -136,7 +148,7 @@ fastify.post('/message', async (request, reply) => {
             content: resultContent
           });
         } catch (error) {
-          console.error(`  ✗ Error:`, error.message);
+          console.error(`[MCP] Tool "${call.function.name}" error:`, error.message);
           messages.push({
             role: 'tool',
             tool_call_id: call.id,
